@@ -282,7 +282,7 @@ fun PlayerCardPanel(vm: GameViewModel, e: LeaderboardEntry) {
         }
         if (rank > 0) Text("#$rank on the Global board", style = bodyStyle(15.sp, Palette.goldLight, bold = true))
         Text("${e.best}", style = bodyStyle(32.sp, Palette.ledOrange, bold = true))
-        Text("${com.geoguy89.refinersfire.game.Ranks.rankFor(e.best)} · Board ${e.board} · ${e.difficulty.displayName}", style = bodyStyle(13.sp, dim()))
+        Text("${com.geoguy89.refinersfire.game.Ranks.rankFor(e.best)} · ${com.geoguy89.refinersfire.game.BoardNames.of(e.board)} · ${e.difficulty.displayName}", style = bodyStyle(13.sp, dim()))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(9.dp).background(if (e.online) Color(0xFF3DDC6A) else Palette.stone, RoundedCornerShape(50)))
             Spacer(Modifier.width(6.dp))
@@ -466,7 +466,7 @@ fun OpponentCard(vm: GameViewModel, m: MatchSession, modifier: Modifier = Modifi
             val status = when {
                 !o.connected -> m.forfeitAt?.let { "Reconnecting ${((it - t).coerceAtLeast(0f)).toInt()}s" } ?: "Reconnecting"
                 o.over -> "Out"
-                else -> "Board ${o.board} · Forge ${o.forge}/${m.forgeCapacity}"
+                else -> "${com.geoguy89.refinersfire.game.BoardNames.of(o.board)} · Forge ${o.forge}/${m.forgeCapacity}"
             }
             Text(status, style = bodyStyle(11.sp, if (!o.connected || o.over) Palette.ember else dim()))
         }
@@ -483,7 +483,7 @@ fun PeekPanel(vm: GameViewModel) {
     val m = vm.match ?: return
     val o = m.opp
     GamePanel(m.opponent?.name ?: "Opponent", vm::pop, maxWidth = 620.dp) {
-        Text("${o.score} · Board ${o.board} · Forge ${o.forge}/${m.forgeCapacity}" + if (o.over) " · Out" else "", style = bodyStyle(14.sp, Palette.goldLight, bold = true))
+        Text("${o.score} · ${com.geoguy89.refinersfire.game.BoardNames.of(o.board)} · Forge ${o.forge}/${m.forgeCapacity}" + if (o.over) " · Out" else "", style = bodyStyle(14.sp, Palette.goldLight, bold = true))
         val t = vm.fx.now
         Canvas(Modifier.fillMaxWidth().aspectRatio(COLS / ROWS.toFloat())) {
             val cell = size.width / COLS

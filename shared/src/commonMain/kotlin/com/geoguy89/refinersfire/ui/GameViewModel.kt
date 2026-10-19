@@ -97,6 +97,8 @@ sealed interface Overlay {
     data class PuzzleDone(val id: Int, val solved: Boolean, val stars: Int, val reason: String) : Overlay
     /** Today's Manna: the standings, and the way in. */
     data object Manna : Overlay
+    /** The player's own best scores by level and mode (apart from the Hall of Fame). */
+    data object YourBests : Overlay
     /** A Manna run just ended. */
     data class MannaDone(val result: MannaResult, val streak: Int) : Overlay
     /** A challenge run just ended: [sent] for the challenger, otherwise the outcome for the friend. */
@@ -1471,7 +1473,7 @@ class GameViewModel(
         }
         val unique = rows.filter { fits(it.score) }.distinctBy { Triple(it.score.name, it.score.score, it.score.epochMillis) }
         // Global ranks players, so each appears once with their best (in the chosen table).
-        val perPlayer = if (tab == HallTab.GLOBAL) unique.sortedByDescending { it.score.score }.distinctBy { it.playerId ?: (it.score.name + if (it.isMe) "#me" else "") } else unique
+        val perPlayer = if (tab != HallTab.MINE) unique.sortedByDescending { it.score.score }.distinctBy { it.playerId ?: (it.score.name + if (it.isMe) "#me" else "") } else unique
         return perPlayer.sortedByDescending { it.score.score }
     }
 
@@ -1512,8 +1514,8 @@ class GameViewModel(
     /** Days of Manna that open the Starlight theme. */
     val starlightDays: Int get() = STARLIGHT_DAYS
 
-    /** Starlight is earned by gathering the daily Manna on seven days; everything else is open. */
-    fun themeUnlocked(theme: ThemeId): Boolean = theme != ThemeId.STARLIGHT || maxOf(stats.mannaDays, mannaHistory.size) >= STARLIGHT_DAYS
+    /** Every theme is open (Starlight used to be earned through the daily Manna, which is gone). */
+    fun themeUnlocked(theme: ThemeId): Boolean = true
 
     fun chooseTheme(theme: ThemeId) {
         click()

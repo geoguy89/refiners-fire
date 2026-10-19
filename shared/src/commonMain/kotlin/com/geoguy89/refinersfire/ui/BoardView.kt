@@ -228,7 +228,7 @@ private fun DrawScope.drawFrame(g: BoardGeom, s: GameState, t: Float, tm: TextMe
             drawCircle(Color(0xFF15100C), r * 0.9f, c)
         }
     }
-    // "Board N" plaque on the bottom edge, with the hourglass bar in Time Trial.
+    // Board-name plaque on the bottom edge, with the hourglass bar in Time Trial.
     val by = g.origin.y + g.cell * ROWS + f / 2f
     if (s.mode == GameMode.TIME_TRIAL) {
         val limit = GameEngine.pieceTimeLimit(s.mode, s.board).toFloat()
@@ -241,7 +241,7 @@ private fun DrawScope.drawFrame(g: BoardGeom, s: GameState, t: Float, tm: TextMe
         val w = bw * frac
         drawRoundRect(Brush.verticalGradient(listOf(lerp(col, Color.White, 0.4f), col, lerp(col, Color.Black, 0.3f)), by - barH / 2, by + barH / 2), Offset(bx + (bw - w) / 2, by - barH / 2), Size(w, barH), CornerRadius(barH / 2))
     }
-    val label = "Board ${s.board}"
+    val label = com.geoguy89.refinersfire.game.BoardNames.of(s.board)
     val style = TextStyle(fontFamily = Fonts.body, fontWeight = FontWeight.Bold, fontSize = (f * 0.42f / density / fontScale).sp, color = Palette.parchment)
     val m = tm.measure(label, style)
     val pw = m.size.width + f * 1.2f

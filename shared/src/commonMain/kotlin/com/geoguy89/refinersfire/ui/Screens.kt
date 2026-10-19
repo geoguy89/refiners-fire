@@ -98,21 +98,9 @@ fun TitleScreen(vm: GameViewModel) {
             }
             val saved = vm.savedGame
             if (saved != null) {
-                BrassButton("Continue · Board ${saved.board}", vm::resumeSavedGame, buttons, fontSize = 18.sp)
+                BrassButton("Continue · ${com.geoguy89.refinersfire.game.BoardNames.of(saved.board)}", vm::resumeSavedGame, buttons, fontSize = 18.sp)
             }
             BrassButton("New Game", { vm.push(Overlay.NewGame) }, buttons, fontSize = 18.sp)
-            // Today's Manna: golden until it's gathered, then a quiet record of the day's score and the streak.
-            val manna = vm.todaysManna
-            val streak = vm.mannaStreak
-            BrassButton(
-                when {
-                    manna != null -> "Today's Manna: ${manna.score}" + if (streak > 1) " · $streak days" else ""
-                    vm.savedManna?.mannaDay == vm.today -> "Continue Today's Manna"
-                    streak > 0 -> "Today's Manna · keep your $streak-day streak"
-                    else -> "Today's Manna"
-                },
-                vm::openManna, buttons, dark = manna != null, fontSize = 16.sp,
-            )
             Row(buttons, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val solved = vm.puzzleStars.size
                 BrassButton(if (solved > 0) "Puzzles · $solved" else "Puzzles", vm::openPuzzles, Modifier.weight(1f), dark = true, fontSize = 15.sp)
@@ -190,6 +178,7 @@ fun OverlayHost(vm: GameViewModel) {
         is Overlay.AsyncDone -> AsyncDonePanel(vm, o)
         Overlay.Achievements -> AchievementsPanel(vm)
         Overlay.Manna -> MannaPanel(vm)
+        Overlay.YourBests -> YourBestsPanel(vm)
         Overlay.GatheringSetup -> GatheringSetupPanel(vm)
         Overlay.Puzzles -> PuzzlesPanel(vm)
         is Overlay.PuzzleDone -> PuzzleDonePanel(vm, o)
@@ -215,7 +204,7 @@ private fun NewGamePanel(vm: GameViewModel) {
         Text("Select a Difficulty Level", style = bodyStyle(15.sp, Palette.goldLight, bold = true))
         Choice(Difficulty.entries, difficulty, { it.displayName }) { vm.click(); difficulty = it }
         Text(
-            "Begins on board ${difficulty.startBoard} · points x${GameEngine.multiplier(difficulty, mode)}",
+            "Begins at ${com.geoguy89.refinersfire.game.BoardNames.of(difficulty.startBoard)} · points x${GameEngine.multiplier(difficulty, mode)}",
             style = bodyStyle(13.sp, Palette.parchment.copy(alpha = 0.75f)),
         )
         Text("Choose Your Game Mode", style = bodyStyle(15.sp, Palette.goldLight, bold = true))
@@ -253,11 +242,6 @@ private fun OptionsPanel(vm: GameViewModel) {
                 style = bodyStyle(12.sp, Palette.parchment.copy(alpha = 0.7f)), textAlign = TextAlign.Center,
             )
             if (s.notifications) {
-                OptionSwitch("Friends' daily Manna", s.notifyManna, switchColors) { vm.setNotifyManna(it) }
-                Text(
-                    "A nudge when a friend gathers the day's Manna and you haven't yet.",
-                    style = bodyStyle(12.sp, Palette.parchment.copy(alpha = 0.7f)), textAlign = TextAlign.Center,
-                )
             }
         } else if (com.geoguy89.refinersfire.isWeb) {
             Text(
@@ -270,7 +254,7 @@ private fun OptionsPanel(vm: GameViewModel) {
             BrassButton("Check Now", { vm.click(); vm.checkForUpdate(manual = true) }, Modifier.fillMaxWidth(), dark = true, fontSize = 14.sp, minHeight = 38.dp)
         }
         Text("Theme", style = bodyStyle(15.sp, bold = true), modifier = Modifier.fillMaxWidth())
-        // Five themes: three, then two. Starlight opens after seven days of Manna.
+        // Five themes: three, then two.
         for (row in ThemeId.entries.chunked(3)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 for (t in row) {
@@ -416,12 +400,12 @@ private fun StatsTable(s: GameState) {
 
 @Composable
 private fun BoardCompletePanel(vm: GameViewModel, o: Overlay.BoardComplete) {
-    GamePanel("Board ${o.event.completedBoard} Complete!", null) {
+    GamePanel("${com.geoguy89.refinersfire.game.BoardNames.of(o.event.completedBoard)} Refined!", null) {
         Text("The lead is gold! +${o.event.points} points", style = bodyStyle(16.sp, Palette.goldLight, bold = true), textAlign = TextAlign.Center)
         Text("You are now a", style = bodyStyle(14.sp))
         Text(o.event.stats.rank, style = titleStyle(26.sp), textAlign = TextAlign.Center)
         StatsTable(o.event.stats)
-        BrassButton("Onward to Board ${o.event.completedBoard + 1}", vm::continueAfterBoard, Modifier.fillMaxWidth())
+        BrassButton("Onward to ${com.geoguy89.refinersfire.game.BoardNames.of(o.event.completedBoard + 1)}", vm::continueAfterBoard, Modifier.fillMaxWidth())
     }
 }
 

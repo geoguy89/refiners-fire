@@ -84,7 +84,7 @@ opens full screen like any other app. You need **iOS or iPadOS 18.2 or newer** (
    Screen app keeps its own progress, separate from Safari, so a name chosen in the Safari tab wouldn't carry over and
    you'd end up with two accounts.
 5. The first time you tap the screen after signing in, iOS asks whether the game may send **notifications**. Tap
-   **Allow** to hear about messages, challenges, pokes, friend requests and friends' daily Manna while the game is
+   **Allow** to hear about messages, challenges, pokes, friend requests while the game is
    closed. You can turn them off in **Options → Notifications**, or in the iPhone's **Settings → Notifications →
    Refiner's Fire**.
 
@@ -122,24 +122,18 @@ Good to know:
 
 **How to Play** on the title screen walks through the rules with pictures.
 
-### Today's Manna (the daily challenge)
+### Hall of Fame
 
-Once a day, everyone in the world gets **the same run**: Average difficulty, three boards, the same stones in the same
-order. Like the manna in the wilderness, it's fresh each morning and gone by the next.
+One clean ranking of everyone's best score, whatever the level or mode: first place on a gold plate, second and third
+side by side beneath it, then the rest. Switch between **Global**, **Friends** and **Nearby**. **Your Bests** (your best
+score for every level and mode) is a separate screen from the Hall of Fame's **Your Bests** button.
 
-1. Tap **Today's Manna** on the title screen to see today's standings, then **Gather Today's Manna**.
-2. You get **one try** a day. You can leave and come back (**Continue Today's Manna**), but once it's finished, that's
-   your score for the day.
-3. If a friend has already played today, you race their run as you go: the top of the screen shows where they were
-   after the same number of stones, and whether you're ahead or behind.
-4. Afterwards you'll see where you placed among your friends and everyone who played today. Come back each day to build
-   a **streak** (the title screen keeps count).
-5. When a friend gathers the day's Manna before you, your phone gets a nudge ("Sam gathered today's Manna: 4,250. Can
-   you beat it?"). Turn these off in **Options → Friends' daily Manna**.
+Boards go by the metal being refined (Ore, Dross, Slag, Lead, Tin, Pewter ... Gold ... Refined Seven Times) instead of a
+number, so starting on Average begins on "Pewter", not "Board 6".
 
-| Today's Manna | Hall of Fame | Forge colours |
-|---|---|---|
-| ![](docs/screenshots/manna.png) | ![](docs/screenshots/hall_of_fame.png) | ![](docs/screenshots/forge_colours.png) |
+| Hall of Fame | Forge colours |
+|---|---|
+| ![](docs/screenshots/hall_of_fame.png) | ![](docs/screenshots/forge_colours.png) |
 
 ### Puzzles
 
@@ -320,8 +314,8 @@ Open **Friends & 1v1** from the title screen.
 |---|---|---|
 | ![](docs/screenshots/coop.png) | ![](docs/screenshots/gathering.png) | ![](docs/screenshots/gathering_lobby.png) |
 * **Notifications**: when the game isn't open, your phone tells you about new messages ("New message from Sam"),
-  challenges, pokes, friend requests and friends' daily Manna. The notification never includes what a message says.
-  Turn them all off in **Options → Notifications**, or just the Manna ones in **Options → Friends' daily Manna**.
+  challenges, pokes, friend requests. The notification never includes what a message says.
+  Turn them all off in **Options → Notifications**.
 
 ## Sharing and privacy
 
@@ -347,12 +341,12 @@ results online. Your scores appear on the Global board only while Share Scores i
 * **Garden**: morning light on an olive grove, a lyre-and-flute soundtrack, and plants of Scripture as pieces:
   pomegranate, fig, grapes, lily, barley, almond blossom, palm, cedar, vine, hyssop, rose of Sharon and acorn.
 * **Starlight**: a night sky full of stars ("count the stars", Genesis 15:5) with a slow, spacious soundtrack.
-  **Earned** by gathering the daily Manna on seven days.
+  Open from the start (it used to be earned through the daily Manna, which has been retired).
 * Every theme has its own backdrop, music and lettering.
 * **Options → Pieces** uses any theme's pieces with any other theme.
 * Each board has its own engraving: the seal, the breastplate, day and night, the vine, the lampstand, the refiner's
   furnace, the anchor, the tablets and the rose of Sharon.
-* **210 achievements** to earn, from first steps to rare feats that take months (daily Manna streaks, puzzles,
+* **204 achievements** to earn, from first steps to rare feats that take months (puzzles,
   Iron Forge). They're never announced mid-game.
 
 | Garden | Starlight | Puzzles |

@@ -123,7 +123,7 @@ object Achievements {
             { "Complete $it boards" }) { it.boardsCleared.toLong() }
         tiers("reach", B, listOf(3, 5, 8, 10, 12, 15, 20, 25, 30, 40),
             listOf("Deeper", "Further In", "Eighth Day", "Double Digits", "Twelve Tribes", "Fifteen Steps", "Twenty Gates", "Onward and Upward", "Thirtyfold", "Forty Years"),
-            { "Reach board $it" }) { it.highestBoard.toLong() }
+            { "Reach ${com.geoguy89.refinersfire.game.BoardNames.of(it.toInt())}" }) { it.highestBoard.toLong() }
         for ((d, label) in listOf("EASY" to "Easy", "AVERAGE" to "Average", "HARD" to "Hard")) {
             tiers("run-$d", B, listOf(3, 5, 10), listOf("$label Hat Trick", "$label Handful", "$label Marathon"),
                 { "Complete $it boards in one $label game" }) { (it.bestBoardsInGame[d] ?: 0).toLong() }
@@ -182,10 +182,6 @@ object Achievements {
         one("theme-temple", "Into the Temple", "Play a game in the Temple theme", H) { "TEMPLE" in it.themesPlayed }
         one("theme-future", "Back to the Future", "Play a game in the Future theme", H) { "FUTURE" in it.themesPlayed }
         one("theme-all", "Well Travelled", "Play a game in every theme", H) { it.themesPlayed.size >= 3 }
-        tiers("manna", H, listOf(1, 7, 30, 100), listOf("Morning Dew", "Daily Bread", "Bread from Heaven", "Hidden Manna"),
-            { "Gather the daily Manna on $it days" }) { it.mannaDays.toLong() }
-        tiers("manna-streak", H, listOf(7, 30), listOf("Seven Mornings", "Thirty Mornings"),
-            { "Gather the daily Manna $it days in a row" }) { it.bestMannaStreak.toLong() }
         tiers("nearby", H, listOf(1, 5, 10), listOf("Good Neighbour", "Block Party", "Love Thy Neighbour"),
             { "Swap scores with $it nearby devices" }) { it.nearbyDevices.toLong() }
 
