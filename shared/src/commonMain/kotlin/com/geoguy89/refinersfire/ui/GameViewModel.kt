@@ -35,6 +35,7 @@ import com.geoguy89.refinersfire.net.ChatCrypto
 import com.geoguy89.refinersfire.net.ChatLine
 import com.geoguy89.refinersfire.net.AsyncChallenge
 import com.geoguy89.refinersfire.net.AsyncSubmitBody
+import com.geoguy89.refinersfire.net.AsyncSubmitted
 import com.geoguy89.refinersfire.net.Friend
 import com.geoguy89.refinersfire.net.LeaderboardEntry
 import com.geoguy89.refinersfire.net.Rival
@@ -102,7 +103,10 @@ sealed interface Overlay {
     /** A Manna run just ended. */
     data class MannaDone(val result: MannaResult, val streak: Int) : Overlay
     /** A challenge run just ended: [sent] for the challenger, otherwise the outcome for the friend. */
-    data class AsyncDone(val rival: String, val rivalId: String?, val score: Long, val theirScore: Long?, val sent: Boolean, val won: Boolean?) : Overlay
+    data class AsyncDone(
+        val rival: String, val rivalId: String?, val score: Long, val theirScore: Long?, val sent: Boolean, val won: Boolean?,
+        val challengeId: String = "", val tied: Boolean = false,
+    ) : Overlay
 }
 
 /** Local = nearby only, own scores only. Plus = Local+: pass on open scores and list yours on the global board. */
@@ -539,6 +543,8 @@ class GameViewModel(
                 _haptics.tryEmit(Haptic.HEAVY)
                 // A challenge or Manna run ends when its boards are cleared.
                 val run = ev.stats.challengeId != null || ev.stats.mannaDay != null
+                // Let the other side of a challenge see how far this run has got.
+                ev.stats.challengeId?.let { if (ev.stats.boardsCleared < ev.stats.challengeBoards) online.asyncProgress(it, ev.stats.boardsCleared) }
                 if (ev.stats.puzzleId != null) Unit // A puzzle judges itself after the move.
                 else if (run && ev.stats.boardsCleared >= ev.stats.challengeBoards) {
                     if (ev.stats.mannaDay != null) finishMannaRun(ev.stats) else finishChallengeRun(ev.stats)
@@ -937,6 +943,8 @@ class GameViewModel(
         screen = Screen.GAME
         countGameStart()
         persist()
+        // The other player sees the run has started.
+        online.asyncProgress(id, 0)
     }
 
     fun resumeChallenge() {
@@ -959,10 +967,31 @@ class GameViewModel(
         val c = online.asyncChallenges.firstOrNull { it.id == id }
         val rival = s.challengeRival ?: c?.name ?: "your friend"
         val target = c?.theirScore
-        val won = if (c?.incoming == true && target != null) s.score > target else null
-        bump { it.copy(asyncPlayed = it.asyncPlayed + 1, asyncWon = it.asyncWon + if (won == true) 1 else 0) }
-        overlays = listOf(Overlay.AsyncDone(rival, c?.playerId, s.score, target, sent = c?.incoming != true, won = won))
+        // Equal scores are decided by the server on boards, then time: the verdict arrives with the reply.
+        val won = if (c?.incoming == true && target != null && s.score != target) s.score > target else null
+        if (won != null) bump { it.copy(asyncPlayed = it.asyncPlayed + 1, asyncWon = it.asyncWon + if (won) 1 else 0) }
+        else bump { it.copy(asyncPlayed = it.asyncPlayed + 1) }
+        // This panel announces the result, so the next sync doesn't repeat it (unless it's still to be decided).
+        if (c?.incoming == true && won != null) markAnnounced("$id:done")
+        overlays = listOf(Overlay.AsyncDone(rival, c?.playerId, s.score, target, sent = c?.incoming != true, won = won, challengeId = id))
         retryPendingResults()
+    }
+
+    /** The server's verdict on a challenge we just finished, for the result panel if it's still showing. */
+    private fun challengeVerdict(id: String, verdict: AsyncSubmitted) {
+        if (verdict.status != "done") return
+        val o = overlays.lastOrNull() as? Overlay.AsyncDone ?: return
+        if (o.challengeId != id || o.sent) return
+        val won = verdict.winner?.let { it == online.account?.playerId }
+        // A tie on score that the server settled on boards or time counts as a win too.
+        if (won == true && o.won != true) bump { it.copy(asyncWon = it.asyncWon + 1) }
+        overlays = overlays.dropLast(1) + o.copy(won = won, tied = verdict.winner == null)
+        markAnnounced("$id:done")
+    }
+
+    private fun markAnnounced(key: String) {
+        announced = announced + key
+        store.saveAnnounced(announced)
     }
 
     private fun retryPendingManna() {
@@ -1100,8 +1129,9 @@ class GameViewModel(
     }
 
     private fun retryPendingResults() {
-        for (r in store.loadPendingResults()) online.submitAsync(r) { delivered ->
+        for (r in store.loadPendingResults()) online.submitAsync(r) { delivered, verdict ->
             if (delivered) store.savePendingResults(store.loadPendingResults().filter { it.id != r.id })
+            if (verdict != null) challengeVerdict(r.id, verdict)
         }
     }
 
@@ -1116,28 +1146,45 @@ class GameViewModel(
         lastSync = -100f
     }
 
-    /** One quiet mention per new challenge and per result, not a popup each sync. */
+    /** One quiet mention per new challenge, start and result, not a popup each sync. */
     private fun announceChallenges(list: List<AsyncChallenge>) {
         val fresh = mutableListOf<String>()
+        // Before 2.7.1 a friend's result, expiries and withdrawals weren't announced: on updating, the old ones stay quiet.
+        val catchingUp = CHALLENGE_NOTICES_V2 !in announced
+        fun once(key: String, text: String, sinceV2: Boolean = true) {
+            if (key in announced) return
+            announced = announced + key
+            if (!(catchingUp && sinceV2)) fresh += text
+        }
         for (c in list) {
-            val key = "${c.id}:${c.status}"
-            if (key in announced) continue
+            val boards = "${c.boards} ${if (c.boards == 1) "board" else "boards"}"
             when {
-                c.ourMove -> fresh += "${c.name} challenged you: beat ${c.theirScore ?: 0} (${c.difficulty.displayName}, ${c.boards} ${if (c.boards == 1) "board" else "boards"})"
-                !c.incoming && c.status == "done" -> fresh += when (c.winner) {
-                    null -> "${c.name} tied your challenge at ${c.myScore}"
-                    // Equal scores are decided on boards cleared, then time.
-                    c.playerId -> if (c.myScore == c.theirScore) "${c.name} edged you out on time (${c.theirScore} vs ${c.myScore})" else "${c.name} beat your ${c.myScore} with ${c.theirScore}"
-                    else -> if (c.myScore == c.theirScore) "You edged out ${c.name} on time (${c.myScore} vs ${c.theirScore})" else "You beat ${c.name}: ${c.myScore} to ${c.theirScore}"
-                }
-                !c.incoming && c.status == "declined" -> fresh += "${c.name} declined your challenge"
+                c.ourMove -> once("${c.id}:waiting", "${c.name} challenged you: beat ${c.theirScore ?: 0} (${c.difficulty.displayName}, $boards)", sinceV2 = false)
+                c.status == "done" -> once("${c.id}:done", "Challenge over: ${challengeOutcome(c)}", sinceV2 = c.incoming)
+                !c.incoming && c.status == "waiting" && c.theirRunStarted -> once("${c.id}:started", "${c.name} has started your challenge")
+                !c.incoming && c.status == "declined" -> once("${c.id}:declined", "${c.name} declined your challenge", sinceV2 = false)
+                c.status == "expired" -> once("${c.id}:expired",
+                    if (c.incoming) "${c.name}'s challenge expired before you played it" else "Your challenge to ${c.name} expired before they played it")
+                c.incoming && c.status == "cancelled" -> once("${c.id}:cancelled", "${c.name} withdrew their challenge")
                 else -> {}
             }
-            announced = announced + key
         }
+        // Kept at the newest end, so trimming the oldest keys never drops it.
+        announced = announced - CHALLENGE_NOTICES_V2 + CHALLENGE_NOTICES_V2
         store.saveAnnounced(announced)
         if (fresh.isNotEmpty()) notice = if (fresh.size == 1) fresh[0] else "${fresh.size} challenge updates. See Friends & 1v1."
         if (fresh.isNotEmpty() && !windowFocused) systemNotices.tryEmit("Refiner's Fire" to (notice ?: fresh[0]))
+    }
+
+    /** Who won a finished challenge, and by how much, from our side. */
+    private fun challengeOutcome(c: AsyncChallenge): String {
+        // Equal scores are decided on boards cleared, then time.
+        val tiebreak = if (c.myScore == c.theirScore) " on the tiebreak" else ""
+        return when (c.winner) {
+            null -> "you tied with ${c.name} at ${c.myScore}"
+            c.playerId -> "${c.name} won$tiebreak, ${c.theirScore} to your ${c.myScore}"
+            else -> "you won$tiebreak! ${c.myScore} to ${c.name}'s ${c.theirScore}"
+        }
     }
 
     // ---- Achievements -----------------------------------------------------------------------------------------------
@@ -1655,6 +1702,8 @@ class GameViewModel(
     companion object {
         private const val BROADCAST_SECONDS = 5f
         const val NAME_MAX = 18
+        /** Marks installs that announce every challenge outcome (see announceChallenges). */
+        private const val CHALLENGE_NOTICES_V2 = "challenge-notices-v2"
 
         /** Trimmed, control characters removed, at most [NAME_MAX]; null when nothing is left. */
         fun cleanName(raw: String): String? =

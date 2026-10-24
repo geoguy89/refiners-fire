@@ -204,6 +204,11 @@ class OnlineTest {
         val c = bob.ourMoves.first()
         bob.playChallenge(c)
         assertEquals("same run", seed, bob.state!!.matchSeed)
+        until(ann, bob, what = "Ann sees Bob has started") { ann.online.asyncChallenges.any { it.id == c.id && it.theirRunStarted } }
+        assertTrue("Ann is told Bob started", ann.notice?.contains("has started your challenge") == true)
+        ann.openFriends()
+        shot(ann, "online_challenge_started", phone = true)
+        ann.pop()
         // Bob never closed the earlier match result: the finished match must not lock the challenge board.
         bob.tapCell(GameEngine.index(0, 0))
         assertEquals("the move counts", 1, bob.state!!.stonesPlaced)
@@ -215,10 +220,16 @@ class OnlineTest {
         guard = 0
         while (bob.overlay !is Overlay.AsyncDone && guard++ < 20) bob.discard()
         assertTrue(bob.overlay is Overlay.AsyncDone)
+        until(ann, bob, what = "Bob's result reaches the server") { bob.online.asyncChallenges.any { it.id == c.id && it.status == "done" } }
+        shot(bob, "online_challenge_result", phone = true)
         bob.closeChallengeResult()
         until(ann, bob, what = "both see the result") {
             ann.online.asyncChallenges.any { it.id == c.id && it.status == "done" } && bob.online.asyncChallenges.any { it.id == c.id && it.status == "done" }
         }
+        assertTrue("Ann is told the challenge is over, and who won", ann.notice?.startsWith("Challenge over:") == true)
+        ann.openFriends()
+        shot(ann, "online_challenge_over", phone = true)
+        ann.pop()
         assertNull("single-player save untouched by challenges", ann.savedGame?.challengeId)
 
         // Hide activity: Ann sees Bob's activity as hidden, never online.

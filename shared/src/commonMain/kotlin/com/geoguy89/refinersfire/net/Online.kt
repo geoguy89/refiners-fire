@@ -200,6 +200,10 @@ data class AsyncChallenge(
     val winner: String? = null,
     /** The challenger's run, score by score, to race as a ghost (only while it's our move). */
     val ghost: List<Long>? = null,
+    /** The other player is working on their run (the challenger's, or the friend's once they've started it). */
+    val theirRunStarted: Boolean = false,
+    /** Boards the other player has cleared so far in a run that's still going. */
+    val theirProgress: Int? = null,
 ) {
     /** It's our move: a friend's challenge waiting for our run. */
     val ourMove: Boolean get() = incoming && status == "waiting"
@@ -278,7 +282,8 @@ data class MannaBoard(
     val ghost: MannaGhost? = null,
 )
 @Serializable private data class MannaSubmitted(val ok: Boolean = true, val rank: Int? = null, val total: Int = 0)
-@Serializable private data class AsyncSubmitted(val status: String, val winner: String? = null)
+@Serializable data class AsyncSubmitted(val status: String, val winner: String? = null)
+@Serializable private data class AsyncProgressBody(val id: String, val boards: Int)
 @Serializable private data class ScoresBody(val scores: List<ScoreDto>, val shareGlobal: Boolean)
 @Serializable private data class CodeBody(val code: String)
 @Serializable private data class PlayerBody(val playerId: String)
@@ -574,12 +579,18 @@ class OnlineService(
         }
     }
 
-    /** [done] gets true when the server has the result (or already had it), false to retry later. */
-    fun submitAsync(result: AsyncSubmitBody, done: (Boolean) -> Unit) {
+    /** [done] gets true when the server has the result (or already had it), false to retry later, plus the server's verdict when it has one. */
+    fun submitAsync(result: AsyncSubmitBody, done: (Boolean, AsyncSubmitted?) -> Unit) {
         send("POST", "/v1/async/submit", encode(AsyncSubmitBody.serializer(), result), AsyncSubmitted.serializer(), onError = { err ->
             // A 409 means it was already recorded (or it's gone): don't keep retrying.
-            done(!err.startsWith("Can't reach"))
-        }) { done(true); sync() }
+            done(!err.startsWith("Can't reach"), null)
+        }) { done(true, it); sync() }
+    }
+
+    /** Lets the other player see the run has started and how many boards it has cleared. Best effort. */
+    fun asyncProgress(id: String, boards: Int) {
+        if (account == null) return
+        send<Unit>("POST", "/v1/async/progress", encode(AsyncProgressBody.serializer(), AsyncProgressBody(id, boards)), null, onError = {})
     }
 
     fun declineAsync(id: String) {

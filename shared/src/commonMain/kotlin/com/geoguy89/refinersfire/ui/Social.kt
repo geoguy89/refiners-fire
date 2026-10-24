@@ -47,6 +47,7 @@ import com.geoguy89.refinersfire.game.ROWS
 import com.geoguy89.refinersfire.gfx.Palette
 import com.geoguy89.refinersfire.gfx.drawBrassPlate
 import com.geoguy89.refinersfire.gfx.drawPiece
+import com.geoguy89.refinersfire.net.AsyncChallenge
 import com.geoguy89.refinersfire.net.Friend
 import com.geoguy89.refinersfire.net.MatchGoal
 import com.geoguy89.refinersfire.net.MatchType
@@ -317,8 +318,10 @@ private fun ChallengesSection(vm: GameViewModel) {
     val yourMove = all.filter { it.ourMove }
     val unfinished = all.filter { it.ourRunUnfinished }
     val waiting = all.filter { !it.incoming && it.status == "waiting" }
-    val results = all.filter { it.status == "done" }.take(5)
-    if (yourMove.isEmpty() && unfinished.isEmpty() && waiting.isEmpty() && results.isEmpty()) return
+    // A friend's run that will turn into a challenge for us once it's in.
+    val coming = all.filter { it.incoming && it.status == "playing" }
+    val results = all.filter { it.status == "done" || (!it.incoming && it.status == "declined") || it.status == "expired" }.take(5)
+    if (yourMove.isEmpty() && unfinished.isEmpty() && waiting.isEmpty() && coming.isEmpty() && results.isEmpty()) return
     SectionTitle("Challenges")
     for (c in yourMove) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
@@ -332,16 +335,41 @@ private fun ChallengesSection(vm: GameViewModel) {
         Text("Finish your run vs ${c.name}", style = bodyStyle(14.sp, bold = true), modifier = Modifier.weight(1f), maxLines = 1)
         SmallBrass("Continue", { vm.playChallenge(c) }, Modifier.width(110.dp))
     }
-    for (c in waiting) Text("Waiting for ${c.name} to beat your ${c.myScore ?: 0}", style = bodyStyle(13.sp, dim()), modifier = Modifier.fillMaxWidth())
+    for (c in waiting) Column(Modifier.fillMaxWidth()) {
+        if (c.theirRunStarted) {
+            Text("${c.name} is taking on your challenge", style = bodyStyle(14.sp, Palette.goldLight, bold = true), maxLines = 1)
+            Text("${progressText(c)} · to beat your ${c.myScore ?: 0}", style = bodyStyle(12.sp, dim()))
+        } else {
+            Text("Waiting for ${c.name} to start", style = bodyStyle(14.sp, bold = true), maxLines = 1)
+            Text("To beat your ${c.myScore ?: 0} · ${c.difficulty.displayName} · ${boardsText(c.boards)}", style = bodyStyle(12.sp, dim()))
+        }
+    }
+    for (c in coming) Column(Modifier.fillMaxWidth()) {
+        Text("${c.name} is playing a challenge run for you", style = bodyStyle(14.sp, bold = true), maxLines = 1)
+        Text("${progressText(c)} · you'll get it once their score is in", style = bodyStyle(12.sp, dim()))
+    }
     for (c in results) {
-        val (text, color) = when (c.winner) {
-            null -> "Tied with ${c.name} · ${c.myScore}" to Palette.parchment
-            c.playerId -> "Lost to ${c.name} · ${c.myScore} vs ${c.theirScore}${if (c.myScore == c.theirScore) " (on time)" else ""}" to Palette.ember
-            else -> "Beat ${c.name} · ${c.myScore} vs ${c.theirScore}${if (c.myScore == c.theirScore) " (on time)" else ""}" to Palette.hint
+        val (text, color) = when {
+            c.status == "declined" -> "${c.name} declined your challenge" to dim()
+            c.status == "expired" -> "Expired: ${if (c.incoming) "${c.name}'s challenge to you" else "your challenge to ${c.name}"} wasn't played" to dim()
+            c.winner == null -> "Tie with ${c.name} · ${c.myScore} each" to Palette.parchment
+            c.winner == c.playerId -> "Winner: ${c.name} · ${c.theirScore} to your ${c.myScore}${tiebreak(c)}" to Palette.ember
+            else -> "Winner: you · ${c.myScore} to ${c.name}'s ${c.theirScore}${tiebreak(c)}" to Palette.hint
         }
         Text(text, style = bodyStyle(13.sp, color, bold = true), modifier = Modifier.fillMaxWidth())
     }
 }
+
+private fun boardsText(n: Int) = "$n ${if (n == 1) "board" else "boards"}"
+
+/** How far the other player's run has got, e.g. "1 of 3 boards cleared". */
+private fun progressText(c: AsyncChallenge) = when (val done = c.theirProgress) {
+    null, 0 -> "Just started · ${boardsText(c.boards)}"
+    else -> "$done of ${boardsText(c.boards)} cleared"
+}
+
+// Equal scores are decided on boards cleared, then time.
+private fun tiebreak(c: AsyncChallenge) = if (c.myScore == c.theirScore) " (tiebreak)" else ""
 
 @Composable
 fun AsyncSetupPanel(vm: GameViewModel, friend: Rival) {
@@ -374,6 +402,7 @@ fun AsyncDonePanel(vm: GameViewModel, o: Overlay.AsyncDone) {
         o.sent -> "Challenge Sent"
         o.won == true -> "You Win!"
         o.won == false -> "${o.rival} Wins"
+        o.tied -> "It's a Tie"
         else -> "Run Complete"
     }
     GamePanel(title, null) {
@@ -381,9 +410,13 @@ fun AsyncDonePanel(vm: GameViewModel, o: Overlay.AsyncDone) {
         Text("${o.score}", style = bodyStyle(34.sp, Palette.ledOrange, bold = true))
         Text(
             when {
-                o.sent -> "${o.rival} has a week to beat it. You'll hear how it went next time you open the game."
+                o.sent -> "${o.rival} has a week to beat it. You'll see when they start, and get a notification with the winner when they finish."
+                o.theirScore != null && o.won == true && o.score == o.theirScore -> "Level with ${o.rival} on ${o.theirScore}, and you won the tiebreak!"
                 o.theirScore != null && o.won == true -> "You beat ${o.rival}'s ${o.theirScore}!"
+                o.theirScore != null && o.won == false && o.score == o.theirScore -> "Level with ${o.rival} on ${o.theirScore}, but ${o.rival} won the tiebreak. Send a rematch?"
                 o.theirScore != null && o.won == false -> "${o.rival}'s ${o.theirScore} holds. Send a rematch?"
+                o.tied -> "Exactly level with ${o.rival}. Send a rematch?"
+                o.theirScore != null && o.score == o.theirScore -> "Level with ${o.rival} on ${o.theirScore}. Boards and time decide it: the winner shows once your result reaches the server."
                 else -> "Your result is saved."
             },
             style = bodyStyle(15.sp), textAlign = TextAlign.Center,
