@@ -124,9 +124,11 @@ Good to know:
 
 ### Hall of Fame
 
-One clean ranking of everyone's best score, whatever the level or mode: first place on a gold plate, second and third
-side by side beneath it, then the rest. Switch between **Global**, **Friends** and **Nearby**. **Your Bests** (your best
-score for every level and mode) is a separate screen from the Hall of Fame's **Your Bests** button.
+One clean ranking of everyone's best score **this week**, whatever the level or mode: first place on a gold plate,
+second and third side by side beneath it, then the rest. It starts fresh every Saturday at midnight (US Eastern time), so there's
+always a board you can win instead of an old record nobody can reach. Switch between **Global**, **Friends** and
+**Nearby**. Your own all-time records are never wiped: **Your Bests** (your best score for every level and mode) is a
+separate screen from the Hall of Fame's **Your Bests** button, and a game that beats one says "A new personal best!".
 
 Boards go by the metal being refined (Ore, Dross, Slag, Lead, Tin, Pewter ... Gold ... Refined Seven Times) instead of a
 number, so starting on Average begins on "Pewter", not "Board 6".
@@ -271,7 +273,8 @@ Open **Friends & 1v1** from the title screen.
     longest streak. Tap **Hide** to fold it away.
   * Pick a list (**Global**, **Friends**, **Nearby** or **Mine**), then narrow it to one difficulty and/or mode, so
     you're only compared with people who played the same game.
-  * **This Week** shows only scores set since Monday (midnight UTC), so everyone gets a fresh start each week.
+  * The lists show only scores set since the last reset (Saturday at midnight, US Eastern time), so everyone gets a fresh start each week; the top of
+    the Hall says how long is left. All-time personal bests stay in **Your Bests**.
   * The top three stand on a gold, silver and bronze podium. If you're further down than the list goes, a
     **You · #37 of 112** line shows where you stand.
   * On the Global list, tap a player to add them or challenge them.

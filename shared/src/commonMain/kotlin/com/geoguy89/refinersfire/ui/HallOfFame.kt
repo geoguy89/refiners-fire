@@ -57,14 +57,15 @@ private val medals = listOf(
 private val ink = Color(0xFF231505)
 
 /**
- * The Hall of Fame: one clean ranking of every player's best, whatever the level or mode. First place stands alone on a
+ * The Hall of Fame: this week's ranking of every player's best, whatever the level or mode. It starts fresh when Saturday
+ * night turns to Sunday (midnight US Eastern time), so there is always a board that can be won; each player's all-time records stay in [YourBestsPanel]. First place stands alone on a
  * gold plate, second and third sit side by side beneath it, then the rest in a quiet list. Your own scores by level and
  * mode are a separate screen ([YourBestsPanel]).
  */
 @Composable
 fun HallOfFamePanel(vm: GameViewModel) {
     var tab by rememberSaveable { mutableStateOf(HallTab.GLOBAL) }
-    val key = BoardKey(null, null, false)
+    val key = BoardKey(null, null, week = true)
     // The Global list is fetched as it's chosen; the server sends it with this player's rank.
     LaunchedEffect(tab) {
         if (tab == HallTab.GLOBAL) vm.online.fetchLeaderboard(key)
@@ -73,15 +74,19 @@ fun HallOfFamePanel(vm: GameViewModel) {
         // The web version can't reach other devices on the Wi-Fi, so it has no Nearby list.
         val tabs = (if (com.geoguy89.refinersfire.isWeb) HallTab.entries - HallTab.NEARBY else HallTab.entries) - HallTab.MINE
         Chips(tabs, tab, { it.label }) { vm.click(); tab = it }
-        val rows = vm.hallRows(tab)
+        Text(
+            "This week · resets Sat. midnight ET · ${weekLeftText(com.geoguy89.refinersfire.epochMillis())}",
+            style = bodyStyle(12.sp, dim()), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+        )
+        val rows = vm.hallRows(tab, week = true)
         if (rows.isEmpty()) {
             Text(
                 when {
                     tab == HallTab.GLOBAL && !vm.online.reachable -> "Can't reach the game server right now."
-                    tab == HallTab.GLOBAL -> "No one is on the Global board yet. Set Share Scores to Global in Options to put yours up."
-                    tab == HallTab.FRIENDS -> "Add friends from Friends & 1v1 to see their best here."
+                    tab == HallTab.GLOBAL -> "No one is on the Global board this week yet. Play a game to be first (Share Scores must be set to Global in Options)."
+                    tab == HallTab.FRIENDS -> "No scores from you or your friends this week yet. Add friends from Friends & 1v1 to see their best here."
                     tab == HallTab.NEARBY -> "Nobody nearby yet. Scores appear when someone plays on the same Wi-Fi."
-                    else -> "No names are yet inscribed here.\nWill yours be the first?"
+                    else -> "No names are inscribed this week yet.\nWill yours be the first?"
                 },
                 style = bodyStyle(), textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp),
             )
@@ -106,7 +111,7 @@ fun HallOfFamePanel(vm: GameViewModel) {
             }
         }
         // When the player isn't in the list shown, pin where they stand.
-        val standing = vm.hallStanding(tab)
+        val standing = vm.hallStanding(tab, week = true)
         if (standing != null && rows.none { it.isMe }) {
             Row(
                 Modifier.fillMaxWidth().drawBehind {
@@ -256,5 +261,18 @@ fun YourBestsPanel(vm: GameViewModel) {
             style = bodyStyle(12.sp, dim()), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         BrassButton("Close", vm::pop, Modifier.fillMaxWidth())
+    }
+}
+
+/** How long until the Hall of Fame starts fresh (Saturday midnight, US Eastern): "3 days left", "5 hours left", "less than an hour left". */
+internal fun weekLeftText(now: Long): String {
+    val left = com.geoguy89.refinersfire.data.Store.nextWeekStart(now) - now
+    val hours = left / 3_600_000L
+    return when {
+        hours >= 48 -> "${hours / 24} days left"
+        hours >= 24 -> "1 day left"
+        hours >= 2 -> "$hours hours left"
+        hours == 1L -> "1 hour left"
+        else -> "less than an hour left"
     }
 }

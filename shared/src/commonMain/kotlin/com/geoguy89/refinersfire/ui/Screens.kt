@@ -416,7 +416,9 @@ private fun GameOverPanel(vm: GameViewModel, o: Overlay.GameOver) {
         Text(o.final.rank, style = titleStyle(28.sp), textAlign = TextAlign.Center)
         StatsTable(o.final)
         if (o.qualifies) {
-            Text("${vm.settings.playerName} will be inscribed in the Hall of Fame!", style = bodyStyle(14.sp, Palette.goldLight, bold = true), textAlign = TextAlign.Center)
+            val best = vm.bestsByTable()[o.final.difficulty to o.final.mode]?.score ?: 0
+            if (o.final.score > best) Text("A new personal best!", style = bodyStyle(16.sp, Palette.ledOrange, bold = true), textAlign = TextAlign.Center)
+            Text("${vm.settings.playerName} will be inscribed in this week's Hall of Fame!", style = bodyStyle(14.sp, Palette.goldLight, bold = true), textAlign = TextAlign.Center)
             BrassButton("Inscribe My Name", { vm.finishGameOver(true) }, Modifier.fillMaxWidth())
         } else {
             BrassButton("Return to Title", { vm.finishGameOver(false) }, Modifier.fillMaxWidth())

@@ -275,13 +275,14 @@ private fun ago(ms: Long): String {
 @Composable
 fun PlayerCardPanel(vm: GameViewModel, e: LeaderboardEntry) {
     val rival = vm.rivalOf(e)
-    val rank = vm.online.leaderboard.indexOfFirst { it.playerId == e.playerId } + 1
+    val week = vm.online.boards[com.geoguy89.refinersfire.net.BoardKey(week = true)]?.players ?: emptyList()
+    val rank = week.indexOfFirst { it.playerId == e.playerId } + 1
     GamePanel(e.name, vm::pop) {
         if (rival.friend) Row(verticalAlignment = Alignment.CenterVertically) {
             FriendBadge(Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
             Text("Friend", style = bodyStyle(14.sp, Palette.hint, bold = true))
         }
-        if (rank > 0) Text("#$rank on the Global board", style = bodyStyle(15.sp, Palette.goldLight, bold = true))
+        if (rank > 0) Text("#$rank on this week's Global board", style = bodyStyle(15.sp, Palette.goldLight, bold = true))
         Text("${e.best}", style = bodyStyle(32.sp, Palette.ledOrange, bold = true))
         Text("${com.geoguy89.refinersfire.game.Ranks.rankFor(e.best)} · ${com.geoguy89.refinersfire.game.BoardNames.of(e.board)} · ${e.difficulty.displayName}", style = bodyStyle(13.sp, dim()))
         Row(verticalAlignment = Alignment.CenterVertically) {

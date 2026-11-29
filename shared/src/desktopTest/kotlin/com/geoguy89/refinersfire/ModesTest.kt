@@ -157,11 +157,19 @@ class ModesTest {
     }
 
     @Test
-    fun weeksStartOnMondayUtcLikeTheServer() {
-        // 2026-10-05 is a Monday; any moment that week maps to its 00:00 UTC.
-        val monday = 1_791_158_400_000L
-        assertEquals(monday, Store.weekStart(monday))
-        assertEquals(monday, Store.weekStart(monday + 6L * 86_400_000 + 86_399_999))
-        assertEquals(monday - 7L * 86_400_000, Store.weekStart(monday - 1))
+    fun weeksEndAtSaturdayMidnightEasternLikeTheServer() {
+        val h = 3_600_000L
+        val thisWeek = 1_795_323_600_000L          // Sunday 22 November 2026, 00:00 EST (05:00 UTC)
+        val nextWeek = 1_795_928_400_000L          // Sunday 29 November 2026, 00:00 EST
+        assertEquals(thisWeek, Store.weekStart(thisWeek))
+        assertEquals("Saturday 11:59:59 PM is still this week", thisWeek, Store.weekStart(nextWeek - 1))
+        assertEquals(nextWeek, Store.weekStart(nextWeek))
+        assertEquals(nextWeek, Store.nextWeekStart(thisWeek + 3 * 24 * h))
+        // Daylight saving: midnight is 04:00 UTC in summer, 05:00 UTC in winter; the clocks change at 2 AM on a Sunday.
+        assertEquals(1_783_224_000_000L, Store.weekStart(1_783_224_000_000L + 50 * h))      // 5 July, 00:00 EDT
+        assertEquals(1_772_946_000_000L, Store.weekStart(1_772_953_200_000L + h))           // 8 March starts in EST
+        assertEquals(1_773_547_200_000L, Store.nextWeekStart(1_772_946_000_000L))           // 15 March, 00:00 EDT
+        assertEquals(1_793_505_600_000L, Store.weekStart(1_793_512_800_000L + h))           // 1 November starts in EDT
+        assertEquals(1_794_114_000_000L, Store.nextWeekStart(1_793_505_600_000L))           // 8 November, 00:00 EST
     }
 }

@@ -120,7 +120,7 @@ class Store(private val prefs: KeyValueStore) {
         return table.size < MAX_SCORES || score > table.minOf { it.score } || score > weekBest
     }
 
-    /** This week's best score in each table (weeks start Monday 00:00 UTC). */
+    /** This week's best score in each table (weeks start Sunday 00:00 US Eastern time). */
     fun loadWeekScores(now: Long = com.geoguy89.refinersfire.epochMillis()): List<HighScore> {
         val start = weekStart(now)
         return (decode("weekScores", ListSerializer(HighScore.serializer())) ?: emptyList()).filter { it.epochMillis >= start }
@@ -254,7 +254,60 @@ class Store(private val prefs: KeyValueStore) {
         const val MAX_CHAT_LINES = 200
         private const val DAY_MS = 86_400_000L
 
-        /** Monday 00:00 UTC of the week containing [t] (1 January 1970 was a Thursday). Matches the server. */
-        fun weekStart(t: Long): Long = ((t.floorDiv(DAY_MS) + 3).floorDiv(7L) * 7 - 3) * DAY_MS
+        private const val HOUR_MS = 3_600_000L
+
+        /**
+         * The start of the Hall of Fame week containing [t]: Sunday 00:00 US Eastern time (the week ends as Saturday
+         * night turns to Sunday), following daylight saving. Matches the server.
+         */
+        fun weekStart(t: Long): Long {
+            val localDay = (t + easternOffset(t)).floorDiv(DAY_MS)
+            val sunday = localDay - (localDay + 4).mod(7L)              // 1 January 1970 was a Thursday
+            // Midnight there: try standard time, and use daylight time if it was in force (clocks change at 2 AM, so
+            // a Sunday's midnight keeps Saturday's offset).
+            val est = sunday * DAY_MS + 5 * HOUR_MS
+            return if (isEasternDaylight(est)) est - HOUR_MS else est
+        }
+
+        /** When the week after the one containing [t] starts (a week across a clock change is an hour longer or shorter). */
+        fun nextWeekStart(t: Long): Long = weekStart(weekStart(t) + 7 * DAY_MS + 12 * HOUR_MS)
+
+        /** Eastern time minus UTC at [t]: -4 hours under daylight saving, else -5. */
+        fun easternOffset(t: Long): Long = if (isEasternDaylight(t)) -4 * HOUR_MS else -5 * HOUR_MS
+
+        /** US daylight saving: from the second Sunday of March, 2 AM EST, to the first Sunday of November, 2 AM EDT. */
+        fun isEasternDaylight(t: Long): Boolean {
+            val year = yearOf(t.floorDiv(DAY_MS))
+            val start = nthSunday(year, 3, 2) * DAY_MS + 7 * HOUR_MS
+            val end = nthSunday(year, 11, 1) * DAY_MS + 6 * HOUR_MS
+            return t in start until end
+        }
+
+        /** Days since 1970-01-01 of the [n]th Sunday of [month] in [year]. */
+        private fun nthSunday(year: Long, month: Int, n: Int): Long {
+            val first = daysFromCivil(year, month, 1)
+            return first + (-(first + 4)).mod(7L) + (n - 1) * 7L      // days forward to the first Sunday (Sunday = 0)
+        }
+
+        /** Days since 1970-01-01 of a calendar date (Howard Hinnant's algorithm). */
+        private fun daysFromCivil(year: Long, month: Int, day: Int): Long {
+            val y = if (month <= 2) year - 1 else year
+            val era = y.floorDiv(400L)
+            val yoe = y - era * 400
+            val mp = (month + 9) % 12
+            val doy = (153 * mp + 2) / 5 + day - 1
+            val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+            return era * 146_097 + doe - 719_468
+        }
+
+        private fun yearOf(days: Long): Long {
+            val z = days + 719_468
+            val era = z.floorDiv(146_097L)
+            val doe = z - era * 146_097
+            val yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365
+            val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+            val mp = (5 * doy + 2) / 153
+            return yoe + era * 400 + if (mp >= 10) 1 else 0
+        }
     }
 }

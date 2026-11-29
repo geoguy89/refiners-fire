@@ -758,7 +758,7 @@ class GameViewModel(
 
     fun openHallOfFame() {
         push(Overlay.HighScores)
-        online.fetchLeaderboard()
+        online.fetchLeaderboard(BoardKey(week = true))
     }
 
     /** Hand the server this device's notification token once per session (or clear it when switched off). */
@@ -1478,7 +1478,7 @@ class GameViewModel(
 
     /**
      * The Hall of Fame list for a tab. [difficulty] and [mode] (null = all) narrow it to one table; [week] keeps only
-     * this week's scores (since Monday 00:00 UTC).
+     * this week's scores (since Sunday 00:00 US Eastern time).
      */
     fun hallRows(tab: HallTab, difficulty: Difficulty? = null, mode: GameMode? = null, week: Boolean = false): List<HallRow> =
         allHallRows(tab, difficulty, mode, week).take(if (tab == HallTab.GLOBAL) 100 else Store.MAX_SCORES)
