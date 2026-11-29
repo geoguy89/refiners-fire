@@ -266,7 +266,7 @@ fun Forge(vm: GameViewModel, state: GameState, modifier: Modifier = Modifier, sh
 
 /** Brass score plate with glowing LED numerals, like the original's red "SCORE" gauge. */
 @Composable
-fun ScorePlaque(state: GameState, modifier: Modifier = Modifier, digitsSize: TextUnit = 30.sp, showRank: Boolean = true) {
+fun ScorePlaque(state: GameState, modifier: Modifier = Modifier, digitsSize: TextUnit = 30.sp, showRank: Boolean = true, best: Long? = null) {
     val animated by animateFloatAsState(state.score.toFloat(), tween(600), label = "score")
     Box(
         modifier
@@ -288,6 +288,11 @@ fun ScorePlaque(state: GameState, modifier: Modifier = Modifier, digitsSize: Tex
                 ),
                 maxLines = 1,
             )
+            // The player's all-time best in this level and mode: the score to beat (it never resets).
+            if (best != null && best > 0) {
+                if (state.score > best) Text("NEW PERSONAL BEST!", style = bodyStyle(11.sp, Palette.goldLight, bold = true), maxLines = 1)
+                else Text("YOUR BEST $best", style = bodyStyle(11.sp, Palette.parchment.copy(alpha = 0.8f), bold = true), maxLines = 1)
+            }
             if (showRank) {
                 Text(state.rank, style = bodyStyle(12.sp, Palette.goldLight, bold = true), maxLines = 1)
                 val next = Ranks.nextRank(state.score)

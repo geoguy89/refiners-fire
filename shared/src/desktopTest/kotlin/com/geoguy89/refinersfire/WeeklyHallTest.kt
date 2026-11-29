@@ -29,6 +29,11 @@ class WeeklyHallTest {
         val vm = GameViewModel(Store(kv), SilentAudio)
         assertEquals(listOf(900L), vm.hallRows(HallTab.MINE, week = true).map { it.score.score })
         assertEquals(16_000L, vm.bestsByTable()[Difficulty.EASY to GameMode.STRATEGIC]?.score)
+        // ...and it is the score to beat during a game at that level and mode (puzzles have none).
+        val game = com.geoguy89.refinersfire.game.GameEngine.newGame(Difficulty.EASY, GameMode.STRATEGIC, 1L).state
+        assertEquals(16_000L, vm.personalBestFor(game))
+        assertEquals(0L, vm.personalBestFor(game.copy(mode = GameMode.IRON_FORGE)))
+        assertEquals(null, vm.personalBestFor(game.copy(puzzleId = 3)))
     }
 
     @Test

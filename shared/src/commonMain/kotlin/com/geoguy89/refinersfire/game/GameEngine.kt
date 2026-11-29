@@ -356,11 +356,18 @@ class GameEngine(state: GameState) {
     /**
      * Throw the current piece into the forge. If the forge is already full, the game ends.
      * A voluntary discard costs points; a Time Trial timeout fills the forge without the penalty.
-     * Trashing the hammer costs no points and keeps the streak, but still fills the forge.
+     * Throwing the hammer in costs nothing at all: no points, no place in the forge, no lost streak, and it can never
+     * end the game. ([freeHammer] false is the rule before 2.8.0, when it still filled the forge; the puzzle
+     * generator keeps it so every puzzle stays exactly as it was.)
      */
-    fun discard(timedOut: Boolean = false): List<GameEvent> {
+    fun discard(timedOut: Boolean = false, freeHammer: Boolean = true): List<GameEvent> {
         val s = state
         if (s.gameOver || s.puzzleExhausted) return emptyList()
+        if (freeHammer && s.current is Piece.Hammer) {
+            val next = withNextPiece(s).copy(pieceTimeLeftMillis = pieceTimeLimit(s.mode, s.board))
+            state = next
+            return listOf(GameEvent.Discarded(s.current, next.forge, timedOut), GameEvent.NewPiece(next.current))
+        }
         val streak = if (s.current is Piece.Hammer && !timedOut) s.streak else 0
         if (s.forge >= s.forgeCapacity) {
             state = s.copy(gameOver = true, streak = streak, discards = s.discards + 1)

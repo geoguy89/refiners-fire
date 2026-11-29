@@ -213,9 +213,26 @@ class GameEngineTest {
         assertEquals(20, hammer.state.streak)
         assertEquals("no penalty for the hammer", 0L, trashed.penalty)
         assertEquals(500L, hammer.state.score)
-        assertEquals("but it still fills the forge", 1, hammer.state.forge)
-        hammer.discard()
-        assertEquals(0, hammer.state.streak)
+        assertEquals("and it takes no place in the forge", 0, hammer.state.forge)
+        val stone = GameEngine(hammer.state.copy(current = redLapis))
+        stone.discard()
+        assertEquals("melting a stone still breaks the streak", 0, stone.state.streak)
+        assertEquals(1, stone.state.forge)
+    }
+
+    @Test
+    fun theHammerCanBeThrownInAFullForgeWithoutEndingTheGame() {
+        val e = engineWith(Piece.Hammer)
+        val full = GameEngine(e.state.copy(forge = e.state.forgeCapacity, score = 300))
+        val events = full.discard()
+        assertFalse(full.state.gameOver)
+        assertFalse(events.any { it == GameEvent.GameOver })
+        assertEquals(full.state.forgeCapacity, full.state.forge)
+        assertEquals(300L, full.state.score)
+        // The old rule is kept for the puzzle generator, so puzzles don't change.
+        val old = GameEngine(e.state.copy(forge = 0))
+        old.discard(freeHammer = false)
+        assertEquals(1, old.state.forge)
     }
 
     @Test

@@ -88,9 +88,9 @@ object Puzzles {
         val setup = 18 + id / 2
         repeat(setup) {
             val s = e.state
-            if (s.current is Piece.Hammer) { e.discard(); return@repeat }
+            if (s.current is Piece.Hammer) { e.discard(freeHammer = false); return@repeat }
             val legal = e.validCells().filter { !completesLine(s, it) }
-            if (legal.isEmpty()) { e.discard(); return@repeat }
+            if (legal.isEmpty()) { e.discard(freeHammer = false); return@repeat }
             // Pack stones close together (more neighbours), with a little randomness for variety.
             val best = legal.maxBy { neighbours(s, it) * 10 + rowColFill(s, it) + rng.nextInt(7) }
             e.play(best)
@@ -118,7 +118,7 @@ object Puzzles {
             if (s.current is Piece.Hammer || legal.isEmpty()) {
                 discards++
                 moves += null
-                e.discard()
+                e.discard(freeHammer = false)
             } else {
                 val best = legal.maxBy { (if (completesLine(s, it)) 1000 else 0) + rowColFill(s, it) * 3 + neighbours(s, it) + rng.nextInt(3) }
                 moves += best

@@ -554,8 +554,9 @@ class GameViewModel(
                 forgeFlareAt = fx.now
                 audio.play(Sfx.DISCARD)
                 _haptics.tryEmit(Haptic.HEAVY)
-                if (ev.forgeLevel == e.state.forgeCapacity) audio.play(Sfx.FORGE_WARNING, 0.9f)
+                if (ev.piece !is Piece.Hammer && ev.forgeLevel == e.state.forgeCapacity) audio.play(Sfx.FORGE_WARNING, 0.9f)
                 when {
+                    ev.piece is Piece.Hammer -> fx.banner("Hammer set aside, free", Palette.goldLight, height = 0.42f, y = ROWS - 0.8f)
                     ev.timedOut -> fx.banner("Time's up!", Palette.ember, height = 0.42f, y = ROWS - 0.8f)
                     ev.penalty > 0 -> fx.banner("Melted  -${ev.penalty}", Palette.invalid, height = 0.42f, y = ROWS - 0.8f)
                 }
@@ -1266,7 +1267,7 @@ class GameViewModel(
                         noHintGameBoards = if (g.hintsUsed == 0) maxOf(s.noHintGameBoards, g.boardsCleared) else s.noHintGameBoards,
                     )
                 }
-                is GameEvent.Discarded -> s.copy(discards = s.discards + 1)
+                is GameEvent.Discarded -> if (ev.piece is Piece.Hammer) s else s.copy(discards = s.discards + 1)     // "Melt N stones": the hammer is free
                 GameEvent.GameOver -> s.copy(
                     gamesFinished = s.gamesFinished + 1,
                     zeroScoreGameOver = s.zeroScoreGameOver || after.score == 0L,
@@ -1490,6 +1491,14 @@ class GameViewModel(
         val i = all.indexOfFirst { it.isMe }
         return if (i < 0) null else LeaderboardStanding(i + 1, all.size, all[i].score.score)
     }
+
+    /**
+     * The score to beat in this game: the player's all-time best at its level and mode (0 before their first). Only for
+     * ordinary solo games, the ones that go in the Hall of Fame; null for puzzles, Manna, challenges and matches.
+     */
+    fun personalBestFor(s: GameState): Long? =
+        if (s.puzzleId != null || s.mannaDay != null || s.challengeId != null || match != null) null
+        else bestsByTable()[s.difficulty to s.mode]?.score ?: 0L
 
     /** The player's best score in each table (difficulty and mode). */
     fun bestsByTable(): Map<Pair<Difficulty, GameMode>, HighScore> =

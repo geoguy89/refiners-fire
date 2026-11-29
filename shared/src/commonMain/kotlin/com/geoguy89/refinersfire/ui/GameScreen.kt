@@ -76,10 +76,10 @@ private fun WideLayout(vm: GameViewModel, state: GameState, panelWidth: Dp, gap:
                 val m = vm.match
                 if (m != null) {
                     MatchCard(vm, m, Modifier.fillMaxWidth())
-                    ScorePlaque(state, Modifier.fillMaxWidth(), digitsSize = 22.sp, showRank = false)
+                    ScorePlaque(state, Modifier.fillMaxWidth(), digitsSize = 22.sp, showRank = false, best = vm.personalBestFor(state))
                 } else {
                     if (!short) Logo(vm, 34.sp)
-                    ScorePlaque(state, Modifier.fillMaxWidth(), digitsSize = if (short) 22.sp else 30.sp, showRank = true)
+                    ScorePlaque(state, Modifier.fillMaxWidth(), digitsSize = if (short) 22.sp else 30.sp, showRank = true, best = vm.personalBestFor(state))
                     ModeLabel(state)
                 }
                 val instrumentsWidth = min(panelW, if (short) (panelH - 250.dp).coerceAtLeast(120.dp) * 1.6f else 330.dp)
@@ -121,13 +121,13 @@ private fun TallLayout(vm: GameViewModel, state: GameState) {
             if (m != null) {
                 MatchCard(vm, m, Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                ScorePlaque(state, Modifier.widthIn(min = 130.dp), digitsSize = 22.sp, showRank = false)
+                ScorePlaque(state, Modifier.widthIn(min = 130.dp), digitsSize = 22.sp, showRank = false, best = vm.personalBestFor(state))
             } else {
                 Column {
                     Logo(vm, 30.sp)
                     ModeLabel(state)
                 }
-                ScorePlaque(state, Modifier.widthIn(min = 150.dp), digitsSize = 24.sp)
+                ScorePlaque(state, Modifier.widthIn(min = 150.dp), digitsSize = 24.sp, best = vm.personalBestFor(state))
             }
         }
         Spacer(Modifier.weight(0.6f))
@@ -173,7 +173,7 @@ private fun TabletopLayout(vm: GameViewModel, state: GameState, hingeY: Dp, hing
         ) {
             val m = vm.match
             if (m != null) MatchCard(vm, m, Modifier.width(190.dp))
-            ScorePlaque(state, Modifier.widthIn(min = 150.dp), digitsSize = 24.sp, showRank = m == null)
+            ScorePlaque(state, Modifier.widthIn(min = 150.dp), digitsSize = 24.sp, showRank = m == null, best = vm.personalBestFor(state))
             HandSlot(vm, state, Modifier.heightIn(max = 230.dp).fillMaxHeight().aspectRatio(0.8f))
             Forge(vm, state, Modifier.heightIn(max = 230.dp).fillMaxHeight().aspectRatio(0.65f))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.width(150.dp)) {
