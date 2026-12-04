@@ -155,7 +155,7 @@ fun OverlayHost(vm: GameViewModel) {
             }
         }
         Overlay.ConfirmQuit -> GamePanel("Abandon Game?", vm::pop) {
-            Text("Your progress on this game will be lost.", style = bodyStyle(), textAlign = TextAlign.Center)
+            Text("This game ends here. Its score still counts towards your bests.", style = bodyStyle(), textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BrassButton("Keep Playing", vm::pop, Modifier.weight(1f), dark = true)
                 BrassButton("New Game", { vm.startNewGame(vm.settings.difficulty, vm.settings.mode) }, Modifier.weight(1f))
@@ -179,6 +179,7 @@ fun OverlayHost(vm: GameViewModel) {
         Overlay.Achievements -> AchievementsPanel(vm)
         Overlay.Manna -> MannaPanel(vm)
         Overlay.YourBests -> YourBestsPanel(vm)
+        is Overlay.RestoreBest -> RestoreBestPanel(vm, o)
         Overlay.GatheringSetup -> GatheringSetupPanel(vm)
         Overlay.Puzzles -> PuzzlesPanel(vm)
         is Overlay.PuzzleDone -> PuzzleDonePanel(vm, o)
@@ -416,13 +417,26 @@ private fun GameOverPanel(vm: GameViewModel, o: Overlay.GameOver) {
         Text(o.final.rank, style = titleStyle(28.sp), textAlign = TextAlign.Center)
         StatsTable(o.final)
         if (o.qualifies) {
-            val best = vm.bestsByTable()[o.final.difficulty to o.final.mode]?.score ?: 0
-            if (o.final.score > best) Text("A new personal best!", style = bodyStyle(16.sp, Palette.ledOrange, bold = true), textAlign = TextAlign.Center)
-            Text("${vm.settings.playerName} will be inscribed in this week's Hall of Fame!", style = bodyStyle(14.sp, Palette.goldLight, bold = true), textAlign = TextAlign.Center)
-            BrassButton("Inscribe My Name", { vm.finishGameOver(true) }, Modifier.fillMaxWidth())
-        } else {
-            BrassButton("Return to Title", { vm.finishGameOver(false) }, Modifier.fillMaxWidth())
+            if (o.newBest) Text("A new personal best!", style = bodyStyle(16.sp, Palette.ledOrange, bold = true), textAlign = TextAlign.Center)
+            Text("${vm.settings.playerName} is inscribed in this week's Hall of Fame!", style = bodyStyle(14.sp, Palette.goldLight, bold = true), textAlign = TextAlign.Center)
+            BrassButton("See the Hall of Fame", { vm.finishGameOver(true) }, Modifier.fillMaxWidth())
         }
+        BrassButton("Return to Title", { vm.finishGameOver(false) }, Modifier.fillMaxWidth(), dark = o.qualifies)
+    }
+}
+
+/** A best score that was never saved: the player says which level and mode it was. */
+@Composable
+private fun RestoreBestPanel(vm: GameViewModel, o: Overlay.RestoreBest) {
+    var difficulty by rememberSaveable { mutableStateOf(vm.settings.difficulty) }
+    var mode by rememberSaveable { mutableStateOf(vm.settings.mode) }
+    GamePanel("A Lost Best Score", vm::pop) {
+        Text(com.geoguy89.refinersfire.net.thousands(o.score), style = titleStyle(34.sp), textAlign = TextAlign.Center)
+        Text("You scored this, but it was never saved to your bests. Which game was it?", style = bodyStyle(15.sp), textAlign = TextAlign.Center)
+        Choice(Difficulty.entries, difficulty, { it.displayName }) { vm.click(); difficulty = it }
+        for (pair in GameMode.entries.chunked(2)) Choice(pair, mode, { it.displayName }) { vm.click(); mode = it }
+        BrassButton("Restore My Score", { vm.restoreLostBest(difficulty, mode) }, Modifier.fillMaxWidth())
+        BrassButton("It Was a Match or Challenge", vm::declineLostBest, Modifier.fillMaxWidth(), dark = true, fontSize = 14.sp)
     }
 }
 

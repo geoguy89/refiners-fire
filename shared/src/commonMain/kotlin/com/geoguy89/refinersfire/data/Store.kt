@@ -106,10 +106,15 @@ class Store(private val prefs: KeyValueStore) {
             .flatMap { table -> table.sortedByDescending { it.score }.take(MAX_SCORES) }
             .sortedByDescending { it.score }
         prefs.put("scores", json.encodeToString(ListSerializer(HighScore.serializer()), list))
+        // A restored older score belongs in the all-time table only: it must not push out this week's best.
+        if (entry.epochMillis >= weekStart(com.geoguy89.refinersfire.epochMillis())) addWeekScore(entry)
+        return list.filter { it.difficulty == entry.difficulty && it.mode == entry.mode }.indexOf(entry)
+    }
+
+    private fun addWeekScore(entry: HighScore) {
         val week = loadWeekScores().filter { it.difficulty != entry.difficulty || it.mode != entry.mode || it.score >= entry.score }
         val bestThisWeek = week.none { it.difficulty == entry.difficulty && it.mode == entry.mode }
         prefs.put("weekScores", json.encodeToString(ListSerializer(HighScore.serializer()), if (bestThisWeek) week + entry else week))
-        return list.filter { it.difficulty == entry.difficulty && it.mode == entry.mode }.indexOf(entry)
     }
 
     /** Whether [score] would make its table, or beat this week's best in it. */
@@ -169,6 +174,13 @@ class Store(private val prefs: KeyValueStore) {
         prefs.put("peers", json.encodeToString(ListSerializer(PeerScores.serializer()), kept))
         return kept
     }
+
+    /**
+     * A best score this device counted but never entered in the tables (before 2.9.0 a finished game's score was dropped
+     * if the app was left on the Game Over screen). Null until it has been looked for; 0 when there is nothing to restore.
+     */
+    fun loadLostBest(): Long? = prefs.get("lostBest")?.toLongOrNull()
+    fun saveLostBest(score: Long) = prefs.put("lostBest", score.toString())
 
     fun clearPeers() = prefs.put("peers", null)
 

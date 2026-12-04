@@ -25,6 +25,7 @@ import com.geoguy89.refinersfire.game.GameEvent
 import com.geoguy89.refinersfire.game.GameMode
 import com.geoguy89.refinersfire.game.GameState
 import com.geoguy89.refinersfire.game.Piece
+import com.geoguy89.refinersfire.game.Ranks
 import com.geoguy89.refinersfire.gfx.BoardFx
 import com.geoguy89.refinersfire.gfx.Palette
 import com.geoguy89.refinersfire.ThemeId
@@ -76,7 +77,10 @@ sealed interface Overlay {
     data object ConfirmQuit : Overlay
     data object ConfirmAbandonMatch : Overlay
     data class BoardComplete(val event: GameEvent.BoardCleared) : Overlay
-    data class GameOver(val final: GameState, val qualifies: Boolean) : Overlay
+    /** The score is already saved by the time this shows. [qualifies]: it made the tables; [newBest]: it beat the player's record. */
+    data class GameOver(val final: GameState, val qualifies: Boolean, val newBest: Boolean = false) : Overlay
+    /** A best score that was never saved: ask which level and mode it was, and put it back. */
+    data class RestoreBest(val score: Long) : Overlay
     data object Friends : Overlay
     data class Challenge(val rival: Rival) : Overlay
     data class PlayerCard(val entry: LeaderboardEntry) : Overlay
@@ -98,7 +102,7 @@ sealed interface Overlay {
     data class PuzzleDone(val id: Int, val solved: Boolean, val stars: Int, val reason: String) : Overlay
     /** Today's Manna: the standings, and the way in. */
     data object Manna : Overlay
-    /** The player's own best scores by level and mode (apart from the Hall of Fame). */
+    /** All-time best scores by level and mode, the player's own and their friends' (apart from the Hall of Fame). */
     data object YourBests : Overlay
     /** A Manna run just ended. */
     data class MannaDone(val result: MannaResult, val streak: Int) : Overlay
@@ -119,6 +123,11 @@ enum class HallTab(val label: String) { GLOBAL("Global"), FRIENDS("Friends"), NE
 
 /** One Hall of Fame line: the score, where it came from, and who to befriend (if anyone). */
 data class HallRow(val score: HighScore, val tag: String?, val playerId: String?, val isMe: Boolean)
+
+/** Someone's best score in each table. [playerId] is null for the player themselves. */
+data class PlayerBests(val playerId: String?, val name: String, val tables: Map<Pair<Difficulty, GameMode>, HighScore>) {
+    val top: HighScore? get() = tables.values.maxByOrNull { it.score }
+}
 
 /** All game-session state and actions. Platform code owns its lifetime and calls [dispose] at the end. */
 class GameViewModel(
@@ -263,6 +272,9 @@ class GameViewModel(
     private val _haptics = MutableSharedFlow<Haptic>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val haptics: SharedFlow<Haptic> = _haptics
 
+    private var lostBest = findLostBest()
+    private var lostBestOffered = false
+
     private var lastFrameNanos = 0L
     private var clockStartNanos = 0L
     private var lastTickSecond = -1L
@@ -343,6 +355,8 @@ class GameViewModel(
         DebugLog.add("new game: ${difficulty.name.lowercase()}, ${mode.name.lowercase()}")
         click()
         updateSettings(settings.copy(difficulty = difficulty, mode = mode))
+        // Starting over replaces the game in progress: what it scored still counts.
+        savedGame?.let(::recordScore)
         val e = GameEngine.newGame(difficulty, mode)
         adopt(e)
         countGameStart()
@@ -583,7 +597,11 @@ class GameViewModel(
                 if (e.state.puzzleId != null) Unit // Judged after the move.
                 else if (e.state.mannaDay != null) finishMannaRun(e.state)
                 else if (e.state.challengeId != null) finishChallengeRun(e.state)
-                else if (match == null) overlays = overlays + Overlay.GameOver(e.state, store.qualifies(e.state.score, e.state.difficulty, e.state.mode))
+                else if (match == null) {
+                    // Saved right away: leaving the app from the Game Over screen must not lose it.
+                    val newBest = e.state.score > (bestsByTable()[e.state.difficulty to e.state.mode]?.score ?: 0L)
+                    overlays = overlays + Overlay.GameOver(e.state, recordScore(e.state), newBest)
+                }
             }
         }
         state = e.state
@@ -601,24 +619,71 @@ class GameViewModel(
         pieceArrivedAt = fx.now
     }
 
-    /** Record the score under the player's name (when [inscribe] and it qualifies) and go back to the title. */
-    fun finishGameOver(inscribe: Boolean) {
+    /** Enters a solo game's score in the tables if it makes them, and shares it. True when it did. */
+    private fun recordScore(s: GameState): Boolean {
+        if (!store.qualifies(s.score, s.difficulty, s.mode)) return false
+        enterScore(HighScore(settings.playerName, s.score, s.rank, s.board, s.difficulty, s.mode, epochMillis()))
+        return true
+    }
+
+    private fun enterScore(h: HighScore) {
+        store.addHighScore(h)
+        highScores = store.loadHighScores()
+        lastBroadcast = -100f
+        scoresPushed = false // Sent again after the next sync, in case the server can't be reached just now.
+        online.pushScores(store.scoresForUpload(), settings.sharePlus)
+    }
+
+    /**
+     * Looks, once per install, for a best score that never reached the tables. The lifetime best also counts matches and
+     * challenges, so the player is asked rather than the score being entered for them.
+     */
+    private fun findLostBest(): Long {
+        store.loadLostBest()?.let { return it }
+        val known = listOfNotNull(
+            highScores.maxOfOrNull { it.score }, savedGame?.score, savedChallenge?.score, savedManna?.score,
+            mannaHistory.maxOfOrNull { it.score }, stats.bestCoopScore,
+        ).maxOrNull() ?: 0L
+        return (if (stats.bestScore > known) stats.bestScore else 0L).also(store::saveLostBest)
+    }
+
+    /** Offered on the title screen with nothing else open, once per launch until it's answered. */
+    private fun offerLostBest() {
+        if (lostBest <= 0 || lostBestOffered || needsName || screen != Screen.TITLE || overlay != null) return
+        lostBestOffered = true
+        overlays = listOf(Overlay.RestoreBest(lostBest))
+    }
+
+    /** Puts the lost score back under [difficulty] and [mode], dated by the rank it earned at the time. */
+    fun restoreLostBest(difficulty: Difficulty, mode: GameMode) {
+        val o = overlay as? Overlay.RestoreBest ?: return
+        click()
+        val rank = Ranks.table.last { o.score >= it.first }
+        val earned = unlocked["rank-${rank.first}"] ?: epochMillis()
+        enterScore(HighScore(settings.playerName, o.score, rank.second, stats.highestBoard.coerceAtLeast(1), difficulty, mode, earned))
+        clearLostBest()
+        overlays = listOf(Overlay.YourBests)
+    }
+
+    /** It was a match or a challenge, not a solo game: don't ask again. */
+    fun declineLostBest() {
+        clearLostBest()
+        pop()
+    }
+
+    private fun clearLostBest() {
+        lostBest = 0
+        store.saveLostBest(0)
+    }
+
+    /** Leave the Game Over screen (the score is already saved) for the Hall of Fame ([showHall]) or the title. */
+    fun finishGameOver(showHall: Boolean) {
         val o = overlay as? Overlay.GameOver ?: return
-        val name = if (inscribe) settings.playerName else null
-        if (name != null && o.qualifies) {
-            val clean = name
-            store.addHighScore(
-                HighScore(clean, o.final.score, o.final.rank, o.final.board, o.final.difficulty, o.final.mode, epochMillis()),
-            )
-            highScores = store.loadHighScores()
-            lastBroadcast = -100f
-            online.pushScores(store.scoresForUpload(), settings.sharePlus)
-        }
         store.saveGame(null)
         savedGame = null
         engine = null
         state = null
-        overlays = if (name != null && o.qualifies) listOf(Overlay.HighScores) else emptyList()
+        overlays = if (showHall && o.qualifies) listOf(Overlay.HighScores) else emptyList()
         screen = Screen.TITLE
     }
 
@@ -715,6 +780,7 @@ class GameViewModel(
 
     private fun pumpOnline() {
         offerUpdate()
+        offerLostBest()
         match?.let { m ->
             m.tick()
             if (m.phase == MatchPhase.ENDED && overlay != Overlay.MatchOver && (m.isCoop || m.isGathering)) {
@@ -1502,7 +1568,16 @@ class GameViewModel(
 
     /** The player's best score in each table (difficulty and mode). */
     fun bestsByTable(): Map<Pair<Difficulty, GameMode>, HighScore> =
-        highScores.groupBy { it.difficulty to it.mode }.mapValues { (_, l) -> l.maxBy { it.score } }
+        bestsOf(highScores)
+
+    private fun bestsOf(scores: List<HighScore>) =
+        scores.groupBy { it.difficulty to it.mode }.mapValues { (_, l) -> l.maxBy { it.score } }
+
+    /** The player and each friend with their all-time bests, highest first. */
+    fun personalBests(): List<PlayerBests> =
+        (listOf(PlayerBests(null, "You", bestsByTable())) +
+            online.friends.map { f -> PlayerBests(f.playerId, f.name, bestsOf(f.scores.map { it.toHighScore() })) })
+            .sortedByDescending { it.top?.score ?: 0L }
 
     private fun allHallRows(tab: HallTab, difficulty: Difficulty?, mode: GameMode?, week: Boolean): List<HallRow> {
         val weekStart = Store.weekStart(epochMillis())

@@ -59,6 +59,18 @@ class NewModesRenderTest {
     }
 
     @Test
+    fun personalBests() {
+        val store = named()
+        store.addHighScore(hs("Alex", 9102, Difficulty.AVERAGE, GameMode.STRATEGIC))
+        fun friend(id: String, name: String, score: Long) = com.geoguy89.refinersfire.net.Friend(
+            id, name, scores = listOf(com.geoguy89.refinersfire.net.ScoreDto(name, score, 5, Difficulty.EASY, GameMode.STRATEGIC, epochMillis())),
+        )
+        store.saveFriends(listOf(friend("a", "Bea", 16586), friend("b", "Cy", 5878)))
+        render("personal_bests_phone", 412 * 2, 915 * 2, store) { it.push(Overlay.YourBests) }
+        render("restore_best_phone", 412 * 2, 915 * 2) { it.push(Overlay.RestoreBest(21480)) }
+    }
+
+    @Test
     fun newGameScreen() = render("new_game_phone", 412 * 2, 915 * 2) { it.push(Overlay.NewGame) }
 
     private fun played(mode: GameMode): com.geoguy89.refinersfire.game.GameState {

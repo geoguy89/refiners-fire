@@ -59,8 +59,8 @@ private val ink = Color(0xFF231505)
 /**
  * The Hall of Fame: this week's ranking of every player's best, whatever the level or mode. It starts fresh when Saturday
  * night turns to Sunday (midnight US Eastern time), so there is always a board that can be won; each player's all-time records stay in [YourBestsPanel]. First place stands alone on a
- * gold plate, second and third sit side by side beneath it, then the rest in a quiet list. Your own scores by level and
- * mode are a separate screen ([YourBestsPanel]).
+ * gold plate, second and third sit side by side beneath it, then the rest in a quiet list. All-time bests, yours and
+ * your friends', are a separate screen ([YourBestsPanel]).
  */
 @Composable
 fun HallOfFamePanel(vm: GameViewModel) {
@@ -133,7 +133,7 @@ fun HallOfFamePanel(vm: GameViewModel) {
             Text("Scores from $n nearby ${if (n == 1) "device" else "devices"}.", style = bodyStyle(12.sp, dim()), textAlign = TextAlign.Center)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-            BrassButton("Your Bests", { vm.click(); vm.push(Overlay.YourBests) }, Modifier.weight(1f), dark = true, fontSize = 15.sp)
+            BrassButton("Personal Bests", { vm.click(); vm.push(Overlay.YourBests) }, Modifier.weight(1f), dark = true, fontSize = 15.sp)
             if (tab == HallTab.NEARBY && vm.peers.isNotEmpty()) BrassButton("Forget Nearby", vm::forgetNearbyScores, Modifier.weight(1f), dark = true, fontSize = 14.sp)
             BrassButton("Close", vm::pop, Modifier.weight(1f))
         }
@@ -225,11 +225,18 @@ private fun HallRowLine(vm: GameViewModel, place: Int, row: HallRow, entry: Lead
     }
 }
 
-/** Your best score in every level and mode at a glance, with your furthest board and longest streak. */
+/**
+ * All-time bests: one player's best score in every level and mode, over a ranking of you and your friends. Tap a name to
+ * see that player's scores.
+ */
 @Composable
 fun YourBestsPanel(vm: GameViewModel) {
-    val bests = vm.bestsByTable()
-    GamePanel("Your Bests", vm::pop, maxWidth = 560.dp) {
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val everyone = vm.personalBests()
+    // Back to the player's own if the chosen friend is gone.
+    val shown = everyone.firstOrNull { it.playerId == chosen } ?: everyone.first { it.playerId == null }
+    GamePanel("Personal Bests", vm::pop, maxWidth = 560.dp) {
+        Text(if (shown.playerId == null) "Your Bests" else "${shown.name}'s Bests", style = bodyStyle(17.sp, Palette.goldLight, bold = true), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Column(
             Modifier.fillMaxWidth().drawBehind {
                 drawRoundRect(Color.Black.copy(alpha = 0.25f), cornerRadius = CornerRadius(12.dp.toPx()))
@@ -245,7 +252,7 @@ fun YourBestsPanel(vm: GameViewModel) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(m.displayName, style = bodyStyle(13.sp, Palette.parchment, bold = true), modifier = Modifier.weight(1.3f), maxLines = 1)
                     for (d in Difficulty.entries) {
-                        val b = bests[d to m]?.score
+                        val b = shown.tables[d to m]?.score
                         Text(
                             b?.toString() ?: "—",
                             style = bodyStyle(14.sp, if (b != null) Palette.ledOrange else dim(), bold = b != null),
@@ -255,12 +262,43 @@ fun YourBestsPanel(vm: GameViewModel) {
                 }
             }
         }
-        val s = vm.stats
-        Text(
-            "Furthest: ${BoardNames.of(s.highestBoard.coerceAtLeast(1))} · Longest streak ${s.bestStreak} · Games ${s.gamesStarted}",
-            style = bodyStyle(12.sp, dim()), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
+        if (shown.playerId == null) {
+            val s = vm.stats
+            Text(
+                "Furthest: ${BoardNames.of(s.highestBoard.coerceAtLeast(1))} · Longest streak ${s.bestStreak} · Games ${s.gamesStarted}",
+                style = bodyStyle(12.sp, dim()), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (everyone.size > 1) {
+            Text("You and your friends · tap a name", style = bodyStyle(12.sp, dim()), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Column(Modifier.fillMaxWidth()) {
+                everyone.forEachIndexed { i, p -> BestsLine(i + 1, p, selected = p.playerId == shown.playerId) { vm.click(); chosen = p.playerId } }
+            }
+        } else {
+            Text("Add friends to see their personal bests here too.", style = bodyStyle(12.sp, dim()), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
         BrassButton("Close", vm::pop, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun BestsLine(place: Int, p: PlayerBests, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
+            .drawBehind { if (selected) drawRoundRect(Palette.gold.copy(alpha = 0.18f), cornerRadius = CornerRadius(8.dp.toPx())) }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("$place", style = bodyStyle(15.sp, Palette.goldLight, bold = true), modifier = Modifier.width(32.dp))
+        Column(Modifier.weight(1f)) {
+            Text(p.name, style = bodyStyle(16.sp, bold = true), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val t = p.top
+            Text(
+                if (t == null) "No scores yet" else "${t.difficulty.displayName} ${t.mode.displayName} · ${formatDate(t.epochMillis)}",
+                style = bodyStyle(11.sp, dim()), maxLines = 1,
+            )
+        }
+        Text(p.top?.score?.toString() ?: "—", style = bodyStyle(18.sp, Palette.ledOrange, bold = true))
     }
 }
 
